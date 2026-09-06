@@ -45,7 +45,27 @@ Stratified per-person split: **7 train / 1 validation / 2 test** images per
 person (`seed=0`). `k` and classifier hyper-parameters are chosen on the
 validation split; the test split is scored once.
 
-### Headline benchmark
+### Headline numbers
+
+1-NN in the projected space, unless noted. Identification numbers are the best
+over a `k` sweep; verification fits the model on identities disjoint from the
+evaluation pairs.
+
+| Task | Dataset | Metric | Raw pixels | Eigenfaces | Eigenfaces + whitened cosine | Fisherfaces |
+|---|---|---|--:|--:|--:|--:|
+| Identification (closed-set) | Olivetti | accuracy ↑ | 0.925 | 0.938 | 0.963 | **0.975** |
+| Identification (closed-set) | LFW | accuracy ↑ | 0.285 | 0.292 | **0.525** | 0.205 |
+| Verification (1:1) | Olivetti | EER ↓ | 0.198 | 0.198 | 0.122 | **0.096** |
+| Verification (1:1) | LFW | EER ↓ | 0.428 | 0.429 | **0.366** | 0.435 |
+
+With a **linear SVM** instead of 1-NN, identification reaches **0.975** on
+Olivetti (k=20; raw-pixel SVM also 0.975 at 205× the features) and **0.576** on
+LFW (k≈100). Cross-validated over 100 folds on Olivetti: eigenfaces +
+whitened-cosine **0.955 ± 0.005**, fisherfaces **0.971 ± 0.004**, plain
+eigenfaces + 1-NN **0.933 ± 0.006**. Full detail below and in
+[`results/`](results/).
+
+### Olivetti identification — classifier sweep
 
 | Representation | Classifier | Features | Test accuracy |
 |---|---|--:|--:|

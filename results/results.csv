@@ -1,7 +1,7 @@
 representation,classifier,n_features,k,val_accuracy,test_accuracy,train_seconds,inference_seconds
-raw,1nn,4096,,,0.9250,0.0000,0.00427
-raw,linear_svm,4096,,,0.9750,0.0879,0.01059
-eigen,1nn,20,20,0.925,0.9250,0.0031,0.00112
-eigen,logreg,20,20,0.975,0.9250,0.0089,0.00099
-eigen,linear_svm,20,20,0.975,0.9750,0.0132,0.00208
-eigen,rbf_svm,20,20,0.975,0.9625,0.0159,0.00297
+raw,1nn,4096,,,0.9250,0.0000,0.00403
+raw,linear_svm,4096,,,0.9750,0.0824,0.01045
+eigen,1nn,20,20,0.925,0.9250,0.0023,0.00084
+eigen,logreg,20,20,0.975,0.9250,0.0092,0.00117
+eigen,linear_svm,20,20,0.975,0.9750,0.0128,0.00196
+eigen,rbf_svm,20,20,0.975,0.9625,0.0156,0.00295

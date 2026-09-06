@@ -35,6 +35,15 @@ KS = [10, 20, 50, 100, 150, 200, 300]
 def evaluate(train, test, ks, label):
     eig = Eigenfaces(n_components=max(ks)).fit(train.X, image_shape=train.image_shape)
     rows = {}
+
+    # Raw-pixel baselines (no PCA).
+    raw_nn = NearestNeighbor().fit(train.X, train.y)
+    rows["raw_1nn"] = accuracy(test.y, raw_nn.predict(test.X))
+    raw_svm = build_classifier("linear_svm", seed=SEED).fit(train.X, train.y)
+    rows["raw_linear_svm"] = accuracy(test.y, raw_svm.predict(test.X))
+    print(f"  [{label}] raw 1-NN {rows['raw_1nn']:.3f}  "
+          f"raw linSVM {rows['raw_linear_svm']:.3f}")
+
     for name in ["1nn_euclid", "1nn_wcos", "linear_svm"]:
         accs = []
         for k in ks:
@@ -97,7 +106,8 @@ def main() -> None:
             for name in ["1nn_euclid", "1nn_wcos", "linear_svm"]:
                 for k, a in zip(KS, rows[name]):
                     w.writerow([tag, name, k, f"{a:.4f}"])
-            w.writerow([tag, "fisherfaces_1nn", "", f"{rows['fisherfaces_1nn']:.4f}"])
+            for name in ["raw_1nn", "raw_linear_svm", "fisherfaces_1nn"]:
+                w.writerow([tag, name, "", f"{rows[name]:.4f}"])
 
     best_lfw = max(max(lfw_rows["1nn_wcos"]), max(lfw_rows["linear_svm"]),
                    lfw_rows["fisherfaces_1nn"])

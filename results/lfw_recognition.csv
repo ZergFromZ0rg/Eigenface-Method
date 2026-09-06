@@ -20,6 +20,8 @@ olivetti,linear_svm,100,0.9750
 olivetti,linear_svm,150,0.9750
 olivetti,linear_svm,200,0.9875
 olivetti,linear_svm,300,1.0000
+olivetti,raw_1nn,,0.9250
+olivetti,raw_linear_svm,,0.9750
 olivetti,fisherfaces_1nn,,0.9750
 lfw,1nn_euclid,10,0.1671
 lfw,1nn_euclid,20,0.2159
@@ -42,4 +44,6 @@ lfw,linear_svm,100,0.5757
 lfw,linear_svm,150,0.5583
 lfw,linear_svm,200,0.5509
 lfw,linear_svm,300,0.5095
+lfw,raw_1nn,,0.2845
+lfw,raw_linear_svm,,0.5906
 lfw,fisherfaces_1nn,,0.2051
