@@ -39,6 +39,10 @@ accuracy, 3 errors on 80 held-out images:
 |---|---|
 | ![Verification ROC](results/figures/verification_roc.png) | ![Alignment ablation](results/figures/alignment_ablation.png) |
 
+| Eigenfaces learned from LFW (in-the-wild) | Same pipeline: Olivetti vs. LFW |
+|---|---|
+| ![LFW eigenfaces](results/figures/lfw_eigenfaces.png) | ![LFW vs Olivetti](results/figures/lfw_vs_olivetti.png) |
+
 ## Results
 
 Stratified per-person split: **7 train / 1 validation / 2 test** images per
