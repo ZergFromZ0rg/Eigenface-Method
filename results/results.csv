@@ -1,0 +1,7 @@
+representation,classifier,n_features,k,val_accuracy,test_accuracy,train_seconds,inference_seconds
+raw,1nn,4096,,,0.9250,0.0000,0.00459
+raw,linear_svm,4096,,,0.9750,0.1510,0.01325
+eigen,1nn,20,20,0.925,0.9250,0.0016,0.00093
+eigen,logreg,20,20,0.975,0.9250,0.0098,0.00128
+eigen,linear_svm,20,20,0.975,0.9750,0.0148,0.00266
+eigen,rbf_svm,20,20,0.975,0.9625,0.0140,0.00277
