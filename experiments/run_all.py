@@ -6,10 +6,12 @@ import classifier_comparison
 import component_sweep
 import pca_vs_raw
 import reconstruction
+import sklearn_parity
 
 
 def main() -> None:
     for name, mod in [
+        ("sklearn_parity", sklearn_parity),
         ("reconstruction", reconstruction),
         ("component_sweep", component_sweep),
         ("classifier_comparison", classifier_comparison),

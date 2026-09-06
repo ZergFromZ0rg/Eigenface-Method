@@ -113,8 +113,10 @@ eigen-structure with the N×N Gram matrix `Xc Xcᵀ`. If `C' v = λ v` then
 `u = Xcᵀ v` is an eigenvector of the full covariance with the same `λ`. We
 solve the N×N problem, lift the eigenvectors into image space, and L2-normalise
 them. The NumPy implementation is checked against `sklearn.decomposition.PCA`
-in `tests/test_pca.py` — components match up to sign and
-`explained_variance_ratio_` matches to ~1e-16.
+in `tests/test_pca.py`, and again on the real Olivetti training set by
+`experiments/sklearn_parity.py`: components agree to ~7e-14 (after sign
+alignment), `explained_variance_ratio_` to ~2e-16, projections and
+reconstructions to ~4e-13.
 
 ## Experiments
 
@@ -124,6 +126,7 @@ in `tests/test_pca.py` — components match up to sign and
 | `experiments/component_sweep.py` | accuracy / EV / MSE vs `k` for 1-NN, with raw-pixel baseline | `figures/accuracy_vs_components.png` (+2), `results/component_sweep.csv` |
 | `experiments/classifier_comparison.py` | raw vs eigenfaces × {1-NN, logreg, linear/RBF SVM}; confusion matrix; margin analysis | `figures/classifier_comparison.png`, `confusion_matrix.png`, `error_examples.png`, `prediction_margin.png`, `results/results.csv` |
 | `experiments/pca_vs_raw.py` | accuracy + timing, raw pixels vs 80-d eigenfaces | `figures/pca_vs_raw.png`, `results/pca_vs_raw.csv` |
+| `experiments/sklearn_parity.py` | validate the NumPy PCA against `sklearn.decomposition.PCA` on the Olivetti training set | `results/sklearn_parity.csv` |
 
 **Evaluation protocol.** `stratified_split` shuffles each person's 10 images
 with a per-person RNG and slices them into train/val/test, so every identity
@@ -144,6 +147,7 @@ pip install -r requirements.txt
 cd experiments && python run_all.py
 
 # or individually
+python sklearn_parity.py
 python reconstruction.py
 python component_sweep.py
 python classifier_comparison.py
