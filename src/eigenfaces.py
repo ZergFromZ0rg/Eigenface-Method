@@ -109,32 +109,80 @@ class Eigenfaces:
         return min(k, self._max_components)
 
     # ------------------------------------------------------- project / lift
-    def transform(self, X: np.ndarray, k: int | None = None) -> np.ndarray:
-        """Project faces into the eigenspace: ``z = U_k^T (x - mu)``.
+    def _component_slice(self, k: int | None, drop_first: int) -> slice:
+        k = self._resolve_k(k if k is not None else self._n_fitted())
+        if drop_first < 0:
+            raise ValueError("drop_first must be >= 0")
+        if drop_first >= k:
+            raise ValueError(f"drop_first ({drop_first}) must be < k ({k})")
+        return slice(drop_first, k)
 
-        Returns an array of shape ``(n_samples, k)``.
+    def transform(
+        self,
+        X: np.ndarray,
+        k: int | None = None,
+        *,
+        drop_first: int = 0,
+        whiten: bool = False,
+    ) -> np.ndarray:
+        """Project faces into the eigenspace: ``z = U^T (x - mu)``.
+
+        Parameters
+        ----------
+        k:
+            Keep components ``1 .. k`` (default: all fitted).
+        drop_first:
+            Discard the leading ``drop_first`` components (they mostly encode
+            illumination). The result then has ``k - drop_first`` columns.
+        whiten:
+            Divide each coordinate by ``sqrt(explained_variance_)`` so every
+            retained direction has unit variance. Whitened coordinates + a
+            cosine metric is the classic strong eigenface baseline.
         """
         self._check_fitted()
         X = np.asarray(X, dtype=np.float64)
-        k = self._resolve_k(k if k is not None else self._n_fitted())
-        return (X - self.mean_) @ self.components_[:k].T
+        sl = self._component_slice(k, drop_first)
+        Z = (X - self.mean_) @ self.components_[sl].T
+        if whiten:
+            Z = Z / np.sqrt(self.explained_variance_[sl])
+        return Z
 
-    def inverse_transform(self, Z: np.ndarray) -> np.ndarray:
+    def inverse_transform(
+        self, Z: np.ndarray, *, drop_first: int = 0, whiten: bool = False
+    ) -> np.ndarray:
         """Lift eigenspace coordinates back to image space:
-        ``x_hat = mu + U_k z`` where ``k`` is inferred from ``Z``."""
+        ``x_hat = mu + U z``. ``drop_first`` / ``whiten`` must match the
+        :meth:`transform` call that produced ``Z``."""
         self._check_fitted()
         Z = np.asarray(Z, dtype=np.float64)
-        k = Z.shape[1]
+        k = drop_first + Z.shape[1]
         if k > self.components_.shape[0]:
             raise ValueError(
-                f"Z has {k} columns but the model only has "
+                f"Z maps to component {k} but the model only has "
                 f"{self.components_.shape[0]} components"
             )
-        return self.mean_ + Z @ self.components_[:k]
+        sl = slice(drop_first, k)
+        if whiten:
+            Z = Z * np.sqrt(self.explained_variance_[sl])
+        return self.mean_ + Z @ self.components_[sl]
 
-    def reconstruct(self, X: np.ndarray, k: int | None = None) -> np.ndarray:
-        """Round-trip faces through ``k`` eigenfaces."""
-        return self.inverse_transform(self.transform(X, k=k))
+    def reconstruct(
+        self, X: np.ndarray, k: int | None = None, *, drop_first: int = 0
+    ) -> np.ndarray:
+        """Round-trip faces through components ``drop_first+1 .. k``."""
+        return self.inverse_transform(
+            self.transform(X, k=k, drop_first=drop_first), drop_first=drop_first
+        )
+
+    def distance_from_face_space(
+        self, X: np.ndarray, k: int | None = None
+    ) -> np.ndarray:
+        """DFFS: L2 norm of the residual ``x - x_hat`` after projecting onto
+        the top ``k`` eigenfaces. Large for images that are not faces / not
+        like the training faces -> a novelty score for open-set recognition."""
+        X = np.asarray(X, dtype=np.float64)
+        resid = X - self.reconstruct(X, k=k)
+        return np.linalg.norm(resid, axis=1)
 
     # ------------------------------------------------------------- metrics
     def reconstruction_mse(self, X: np.ndarray, k: int | None = None) -> float:

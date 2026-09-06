@@ -1,0 +1,4 @@
+score,roc_auc,DIR_at_FAR_0.10,DIR_at_FAR_0.01
+whitened cosine NN,0.9312,0.8778,0.6556
+Euclidean NN,0.8888,0.7778,0.6556
+DFFS (residual norm),0.7048,0.3556,0.2111

@@ -1,0 +1,8 @@
+method,mean_accuracy,std,sem,ci95_low,ci95_high,n_folds
+raw pixels + 1-NN,0.9380,0.0259,0.0026,0.9329,0.9431,100
+raw pixels + linear SVM,0.9700,0.0199,0.0020,0.9661,0.9739,100
+eigenfaces(20) + 1-NN,0.9334,0.0283,0.0028,0.9278,0.9389,100
+eigenfaces(20) + whitened cosine,0.9554,0.0235,0.0024,0.9508,0.9600,100
+eigenfaces(150) + linear SVM,0.9671,0.0175,0.0017,0.9637,0.9705,100
+eigenfaces(150) + RBF SVM,0.9665,0.0153,0.0015,0.9635,0.9695,100
+fisherfaces(39) + 1-NN,0.9714,0.0192,0.0019,0.9676,0.9751,100

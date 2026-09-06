@@ -25,9 +25,17 @@ class NeighborInfo:
 
 
 class NearestNeighbor:
-    """1-nearest-neighbor classifier with Euclidean distance (NumPy only)."""
+    """1-nearest-neighbor classifier (NumPy only).
 
-    def __init__(self) -> None:
+    ``metric="euclidean"`` (default) or ``metric="cosine"`` (distance
+    ``1 - cos(a, b)``). Cosine on whitened eigenface coordinates is the
+    classic strong Eigenfaces baseline.
+    """
+
+    def __init__(self, metric: str = "euclidean") -> None:
+        if metric not in {"euclidean", "cosine"}:
+            raise ValueError(f"unknown metric {metric!r}")
+        self.metric = metric
         self._X: np.ndarray | None = None
         self._y: np.ndarray | None = None
 
@@ -37,14 +45,23 @@ class NearestNeighbor:
         return self
 
     def _distances(self, X: np.ndarray) -> np.ndarray:
-        # ||a - b||^2 = ||a||^2 + ||b||^2 - 2 a.b  (clipped for round-off)
         X = np.asarray(X, dtype=np.float64)
+        if self.metric == "cosine":
+            a = X / (np.linalg.norm(X, axis=1, keepdims=True) + 1e-12)
+            b = self._X / (np.linalg.norm(self._X, axis=1, keepdims=True) + 1e-12)
+            return 1.0 - a @ b.T
+        # ||a - b||^2 = ||a||^2 + ||b||^2 - 2 a.b  (clipped for round-off)
         d2 = (
             np.sum(X**2, axis=1)[:, None]
             + np.sum(self._X**2, axis=1)[None, :]
             - 2.0 * X @ self._X.T
         )
         return np.sqrt(np.maximum(d2, 0.0))
+
+    def nearest_distance(self, X: np.ndarray) -> np.ndarray:
+        """Distance to the single closest training sample (open-set score)."""
+        self._check_fitted()
+        return np.min(self._distances(X), axis=1)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
         self._check_fitted()
@@ -84,6 +101,8 @@ def build_classifier(name: str, *, seed: int = 0):
     name = name.lower()
     if name in {"1nn", "knn", "nearest_neighbor"}:
         return NearestNeighbor()
+    if name in {"1nn_cosine", "cosine", "whitened_cosine"}:
+        return NearestNeighbor(metric="cosine")
 
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline

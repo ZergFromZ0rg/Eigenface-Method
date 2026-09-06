@@ -7,7 +7,9 @@ from that compact representation. The PCA core is implemented directly with
 NumPy (only `numpy.linalg.eigh` is borrowed) and validated against
 scikit-learn. The project measures the trade-off between **representation size,
 information retained, and recognition performance** on the Olivetti faces
-dataset (40 people × 10 images, 64×64 grayscale).
+dataset (40 people × 10 images, 64×64 grayscale), then extends the classical
+method with Fisherfaces (PCA→LDA), whitened-cosine matching, and open-set
+rejection, all evaluated with repeated cross-validation.
 
 ## Screenshots
 
@@ -104,6 +106,91 @@ mean Δ ≈ 2.7 when correct vs ≈ 0.5 when wrong.
 
 ![Prediction margin](results/figures/prediction_margin.png)
 
+## Extensions
+
+### Cross-validated results (error bars)
+
+The single 7/1/2 split gives point estimates with no uncertainty. Repeated
+stratified **5-fold CV × 20 repeats** (100 folds/method) tightens this:
+
+| Method | CV accuracy (95% CI) |
+|---|--:|
+| eigenfaces (k=20) + 1-NN | 0.933 ± 0.006 |
+| raw pixels + 1-NN | 0.938 ± 0.005 |
+| eigenfaces (k=20) + **whitened cosine** 1-NN | 0.955 ± 0.005 |
+| eigenfaces (k=150) + RBF SVM | 0.967 ± 0.003 |
+| eigenfaces (k=150) + linear SVM | 0.967 ± 0.003 |
+| raw pixels + linear SVM | 0.970 ± 0.004 |
+| **fisherfaces (39) + 1-NN** | **0.971 ± 0.004** |
+
+![Repeated CV](results/figures/repeated_cv.png)
+
+The plain eigenface 1-NN really is the weakest option (CI clears of every
+other), and Fisherfaces with a trivial 1-NN matches a tuned SVM.
+
+### Fisherfaces — PCA → LDA
+
+Eigenfaces maximise *total* variance; **Fisherfaces** (PCA to `N−c` dims, then
+LDA) maximise *between-class / within-class* scatter and yield at most `c−1 =
+39` discriminant axes. The NumPy LDA spans the same subspace as scikit-learn's
+`LinearDiscriminantAnalysis` (max principal angle < 1e-6).
+
+![PCA vs LDA](results/figures/pca_vs_lda.png)
+
+| Dims | Eigenfaces + 1-NN | Eigenfaces + whitened cosine | Fisherfaces + 1-NN |
+|--:|--:|--:|--:|
+| 10 | 0.875 | 0.912 | 0.875 |
+| 20 | 0.925 | 0.963 | 0.963 |
+| 39 | 0.925 | 0.950 | **0.975** |
+
+Fisherfaces reach the plain-eigenface plateau in ~half the dimensions and edge
+ahead at the top end. The learned directions look like difference-of-faces
+templates rather than the smooth global shading of eigenfaces:
+
+![Fisherfaces](results/figures/fisherfaces.png)
+
+### Whitened-cosine distance
+
+Scaling each projection by `1/√λᵢ` (whitening) and switching 1-NN to cosine
+distance is the classic strong Eigenfaces baseline: **0.955 ± 0.005** vs
+**0.933 ± 0.006** for plain Euclidean 1-NN at k=20 — a real gain from a
+one-line change, and it closes most of the gap to the SVMs.
+
+### Dropping the leading eigenfaces
+
+The first few eigenfaces mostly encode illumination (see the mean-face grid
+above). Discarding them while holding the representation size fixed:
+
+![Drop leading](results/figures/drop_leading.png)
+
+For plain Euclidean 1-NN, dropping the first ~2 components gives a small bump
+(0.940 → 0.950), then accuracy falls steadily as identity information goes with
+them. Whitened-cosine is nearly flat over the first few — whitening already
+suppresses those high-variance directions, so removing them by hand is largely
+redundant.
+
+### Open-set recognition (reject unknown identities)
+
+Closed-set recognition forces every probe onto a gallery identity. Here 30
+identities are enrolled and the other 10 are **unknown probes that must be
+rejected**. Each probe gets a novelty score; accept when it is below a
+threshold; trace detection-and-identification rate (DIR) against false-alarm
+rate (FAR).
+
+![Open-set ROC](results/figures/open_set_roc.png)
+
+| Score | ROC AUC | DIR @ FAR=0.10 |
+|---|--:|--:|
+| NN distance, whitened cosine | 0.93 | 0.88 |
+| NN distance, Euclidean | 0.89 | 0.78 |
+| DFFS (reconstruction residual) | 0.70 | 0.36 |
+
+Distance to the nearest gallery identity in whitened eigenspace is a good
+open-set score. Distance *from face space* (DFFS) alone is weak here — every
+probe is a real, well-aligned Olivetti face, so the residual norm barely
+distinguishes enrolled from unenrolled people; DFFS is better suited to
+rejecting non-faces.
+
 ## Method
 
 ```
@@ -142,6 +229,10 @@ reconstructions to ~4e-13.
 | `experiments/classifier_comparison.py` | raw vs eigenfaces × {1-NN, logreg, linear/RBF SVM}; confusion matrix; margin analysis | `figures/classifier_comparison.png`, `confusion_matrix.png`, `error_examples.png`, `prediction_margin.png`, `results/results.csv` |
 | `experiments/pca_vs_raw.py` | accuracy + timing, raw pixels vs 80-d eigenfaces | `figures/pca_vs_raw.png`, `results/pca_vs_raw.csv` |
 | `experiments/sklearn_parity.py` | validate the NumPy PCA against `sklearn.decomposition.PCA` on the Olivetti training set | `results/sklearn_parity.csv` |
+| `experiments/pca_vs_lda.py` | Eigenfaces vs. Fisherfaces (PCA→LDA) at matched dimensionality | `figures/pca_vs_lda.png`, `fisherfaces.png`, `results/pca_vs_lda.csv` |
+| `experiments/drop_leading.py` | discard the leading (illumination) eigenfaces; CV accuracy vs. `drop_first` | `figures/drop_leading.png`, `leading_components.png`, `results/drop_leading.csv` |
+| `experiments/open_set.py` | open-set recognition; DIR-vs-FAR for whitened-cosine / Euclidean / DFFS scores | `figures/open_set_roc.png`, `open_set_scores.png`, `results/open_set.csv` |
+| `experiments/repeated_cv.py` | repeated stratified k-fold CV with 95% CIs for every method | `figures/repeated_cv.png`, `results/repeated_cv.csv` |
 
 **Evaluation protocol.** `stratified_split` shuffles each person's 10 images
 with a per-person RNG and slices them into train/val/test, so every identity
@@ -151,6 +242,9 @@ on train only; `k` and hyper-parameters are tuned on validation; test is
 touched once. With only 40 validation images the validation estimate is noisy
 (±~4%), which is why the validation-selected model (RBF SVM) is not the
 single best model on test (Linear SVM) — an honest artefact of a small dataset.
+`experiments/repeated_cv.py` replaces these point estimates with 100-fold CV
+means and 95% CIs; `data.repeated_stratified_folds` keeps the same
+no-leakage guarantee per fold.
 
 ## Reproduction
 
@@ -167,6 +261,10 @@ python reconstruction.py
 python component_sweep.py
 python classifier_comparison.py
 python pca_vs_raw.py
+python pca_vs_lda.py
+python drop_leading.py
+python open_set.py
+python repeated_cv.py
 
 # tests
 cd .. && pytest -q
@@ -182,15 +280,17 @@ another directory.
 
 ```
 src/
-  data.py         Olivetti loader + leakage-free stratified split
-  eigenfaces.py   NumPy PCA / Eigenfaces (fit, transform, reconstruct, MSE, EV)
-  classifiers.py  hand-written 1-NN (+ margin diagnostics) and sklearn factory
-  evaluation.py   accuracy, confusion matrix, component sweep, benchmarking
+  data.py         Olivetti loader; stratified split, repeated-CV folds, open-set split (all leakage-free)
+  eigenfaces.py   NumPy PCA / Eigenfaces (fit, transform w/ whiten & drop_first, reconstruct, MSE, EV, DFFS)
+  fisherfaces.py  PCA -> LDA (NumPy generalised eigenproblem), validated vs sklearn LDA
+  classifiers.py  hand-written 1-NN (Euclidean / cosine, margin diagnostics) and sklearn factory
+  evaluation.py   accuracy, confusion matrix, component sweep, benchmarking, repeated CV, open-set curves
   plots.py        matplotlib helpers for every figure
-  config.py       seeds, split sizes, k-grid (single source of truth)
-experiments/      the four experiment scripts + run_all.py
+  config.py       seeds, split sizes, k-grid, CV / drop / open-set settings (single source of truth)
+experiments/      nine experiment scripts + run_all.py
 notebooks/        analysis.ipynb (executed)
-tests/            test_pca.py (PCA math, sklearn parity), test_eigenfaces.py (data, leakage, recognition)
+tests/            test_pca.py, test_eigenfaces.py, test_extensions.py  (45 tests: PCA math + sklearn parity,
+                  data handling + leakage, recognition, whitening, Fisherfaces, repeated CV, open-set)
 results/          figures/ and CSVs (checked in)
 ```
 

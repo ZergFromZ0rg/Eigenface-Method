@@ -147,6 +147,98 @@ def stratified_split(
     return split
 
 
+def repeated_stratified_folds(
+    dataset: FaceDataset,
+    *,
+    n_splits: int = 5,
+    n_repeats: int = 20,
+    seed: int = 0,
+):
+    """Yield ``(train, test)`` :class:`FaceDataset` pairs for repeated
+    stratified k-fold CV.
+
+    Each person's ``N_IMAGES_PER_PERSON`` images are shuffled (per repeat) and
+    cut into ``n_splits`` folds, so every fold has the same per-person count
+    and no image is ever in both train and test. Total pairs =
+    ``n_splits * n_repeats``.
+    """
+    if N_IMAGES_PER_PERSON % n_splits != 0:
+        raise ValueError(
+            f"n_splits must divide {N_IMAGES_PER_PERSON} (got {n_splits})"
+        )
+    people = np.unique(dataset.y)
+    for repeat in range(n_repeats):
+        rng = np.random.default_rng((seed, repeat))
+        # For each person, an array of fold assignments over their images.
+        fold_of: dict[int, np.ndarray] = {}
+        for person in people:
+            idx = np.where(dataset.y == person)[0]
+            perm = rng.permutation(idx)
+            fold_of[int(person)] = np.array_split(perm, n_splits)
+        for fold in range(n_splits):
+            test_idx = np.concatenate([fold_of[int(p)][fold] for p in people])
+            test_set = set(test_idx.tolist())
+            train_idx = np.array(
+                [i for i in range(len(dataset)) if i not in test_set], dtype=np.int64
+            )
+            yield (
+                FaceDataset(dataset.X[train_idx].copy(), dataset.y[train_idx].copy()),
+                FaceDataset(dataset.X[test_idx].copy(), dataset.y[test_idx].copy()),
+            )
+
+
+@dataclass
+class OpenSetSplit:
+    """Gallery (enrolled identities) + probes labelled known / unknown."""
+
+    gallery: FaceDataset            # training images of enrolled identities
+    known_probes: FaceDataset       # held-out images of enrolled identities
+    unknown_probes: FaceDataset     # images of identities never enrolled
+    gallery_ids: np.ndarray
+    unknown_ids: np.ndarray
+
+
+def open_set_split(
+    dataset: FaceDataset,
+    *,
+    n_gallery_ids: int = 30,
+    n_gallery_train: int = 7,
+    seed: int = 0,
+) -> OpenSetSplit:
+    """Partition identities into *enrolled* and *unknown*.
+
+    ``n_gallery_ids`` identities are enrolled: ``n_gallery_train`` of their
+    images go in the gallery, the rest become known probes. Every image of the
+    remaining identities becomes an unknown probe (should be rejected).
+    """
+    rng = np.random.default_rng(seed)
+    people = np.unique(dataset.y)
+    perm = rng.permutation(people)
+    gallery_ids = np.sort(perm[:n_gallery_ids])
+    unknown_ids = np.sort(perm[n_gallery_ids:])
+
+    g_idx, kp_idx, up_idx = [], [], []
+    for person in people:
+        idx = rng.permutation(np.where(dataset.y == person)[0])
+        if person in gallery_ids:
+            g_idx.extend(idx[:n_gallery_train].tolist())
+            kp_idx.extend(idx[n_gallery_train:].tolist())
+        else:
+            up_idx.extend(idx.tolist())
+
+    def take(indices):
+        indices = np.array(sorted(indices), dtype=np.int64)
+        return FaceDataset(dataset.X[indices].copy(), dataset.y[indices].copy())
+
+    return OpenSetSplit(
+        gallery=take(g_idx),
+        known_probes=take(kp_idx),
+        unknown_probes=take(up_idx),
+        gallery_ids=gallery_ids,
+        unknown_ids=unknown_ids,
+    )
+
+
 def train_test_split_faces(
     dataset: FaceDataset, *, n_test: int = 3, seed: int = 0
 ) -> tuple[FaceDataset, FaceDataset]:
