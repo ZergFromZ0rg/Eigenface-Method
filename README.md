@@ -9,6 +9,21 @@ scikit-learn. The project measures the trade-off between **representation size,
 information retained, and recognition performance** on the Olivetti faces
 dataset (40 people × 10 images, 64×64 grayscale).
 
+## Screenshots
+
+**Confusion matrix** — final model (RBF SVM on 20 eigenfaces), 96.3% test
+accuracy, 3 errors on 80 held-out images:
+
+![Confusion matrix](results/figures/confusion_matrix.png)
+
+| Eigenfaces learned by PCA | Reconstruction vs. #components |
+|---|---|
+| ![Eigenfaces](results/figures/eigenfaces.png) | ![Reconstructions](results/figures/reconstructions.png) |
+
+| Accuracy vs. #components | Cumulative explained variance |
+|---|---|
+| ![Accuracy](results/figures/accuracy_vs_components.png) | ![Explained variance](results/figures/explained_variance.png) |
+
 ## Results
 
 Stratified per-person split: **7 train / 1 validation / 2 test** images per
