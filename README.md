@@ -26,6 +26,14 @@ accuracy, 3 errors on 80 held-out images:
 |---|---|
 | ![Accuracy](results/figures/accuracy_vs_components.png) | ![Explained variance](results/figures/explained_variance.png) |
 
+| Cross-validated accuracy (95% CI) | Eigenfaces vs. Fisherfaces (PCA→LDA) |
+|---|---|
+| ![Repeated CV](results/figures/repeated_cv.png) | ![PCA vs LDA](results/figures/pca_vs_lda.png) |
+
+| Open-set recognition (reject unknown identities) | Dropping the leading (illumination) eigenfaces |
+|---|---|
+| ![Open-set ROC](results/figures/open_set_roc.png) | ![Drop leading](results/figures/drop_leading.png) |
+
 ## Results
 
 Stratified per-person split: **7 train / 1 validation / 2 test** images per
