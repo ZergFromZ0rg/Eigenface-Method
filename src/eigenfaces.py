@@ -52,13 +52,20 @@ class Eigenfaces:
         self.explained_variance_: np.ndarray | None = None
         self.explained_variance_ratio_: np.ndarray | None = None
         self._max_components: int | None = None
+        self.image_shape: tuple[int, int] | None = None
 
     # ------------------------------------------------------------------ fit
-    def fit(self, X: np.ndarray) -> "Eigenfaces":
+    def fit(self, X: np.ndarray, *, image_shape: tuple[int, int] | None = None) -> "Eigenfaces":
         X = np.asarray(X, dtype=np.float64)
         if X.ndim != 2:
             raise ValueError(f"expected 2-D (n_samples, n_features), got {X.shape}")
         n_samples, n_features = X.shape
+
+        if image_shape is not None:
+            self.image_shape = tuple(image_shape)
+        else:
+            side = int(round(n_features**0.5))
+            self.image_shape = (side, side) if side * side == n_features else None
 
         # Step 1 -- mean face and centering.
         self.mean_ = X.mean(axis=0)
@@ -205,15 +212,22 @@ class Eigenfaces:
         self._check_fitted()
         return self._max_components
 
+    def _shape(self) -> tuple[int, int]:
+        if self.image_shape is None:
+            raise ValueError(
+                "image_shape is unknown; pass image_shape=(H, W) to fit()"
+            )
+        return self.image_shape
+
     def eigenface_images(self, n: int | None = None) -> np.ndarray:
-        """Return the first ``n`` eigenfaces reshaped to ``(n, 64, 64)``."""
+        """Return the first ``n`` eigenfaces reshaped to ``(n, H, W)``."""
         self._check_fitted()
         n = self.components_.shape[0] if n is None else n
-        return self.components_[:n].reshape(-1, 64, 64)
+        return self.components_[:n].reshape(-1, *self._shape())
 
     def mean_face_image(self) -> np.ndarray:
         self._check_fitted()
-        return self.mean_.reshape(64, 64)
+        return self.mean_.reshape(*self._shape())
 
     def _n_fitted(self) -> int:
         return self.components_.shape[0]

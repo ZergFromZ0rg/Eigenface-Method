@@ -39,7 +39,8 @@ def plot_eigenfaces(model: Eigenfaces, path, *, n: int = 16) -> Path:
     return _save(fig, path)
 
 
-def plot_reconstructions(model: Eigenfaces, X: np.ndarray, ks, path, *, n_faces: int = 5) -> Path:
+def plot_reconstructions(model: Eigenfaces, X: np.ndarray, ks, path, *,
+                         n_faces: int = 5, image_shape: tuple[int, int] = (64, 64)) -> Path:
     """Grid: rows = sample faces, columns = original + each k."""
     ks = list(ks)
     n_cols = len(ks) + 1
@@ -47,12 +48,12 @@ def plot_reconstructions(model: Eigenfaces, X: np.ndarray, ks, path, *, n_faces:
     axes = np.atleast_2d(axes)
     for r in range(n_faces):
         x = X[r]
-        axes[r, 0].imshow(x.reshape(64, 64), cmap="gray")
+        axes[r, 0].imshow(x.reshape(*image_shape), cmap="gray")
         if r == 0:
             axes[r, 0].set_title("Original", fontsize=9)
         for c, k in enumerate(ks, start=1):
             xhat = model.reconstruct(x[None, :], k=k)[0]
-            axes[r, c].imshow(xhat.reshape(64, 64), cmap="gray")
+            axes[r, c].imshow(xhat.reshape(*image_shape), cmap="gray")
             if r == 0:
                 axes[r, c].set_title(f"{k} PCs", fontsize=9)
     for ax in axes.ravel():

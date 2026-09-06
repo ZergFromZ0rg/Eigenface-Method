@@ -41,7 +41,9 @@ class Fisherfaces:
         self.components_: np.ndarray | None = None  # (n_components, D) fisherfaces in image space
         self.discriminant_ratios_: np.ndarray | None = None
 
-    def fit(self, X: np.ndarray, y: np.ndarray) -> "Fisherfaces":
+    def fit(
+        self, X: np.ndarray, y: np.ndarray, *, image_shape: tuple[int, int] | None = None
+    ) -> "Fisherfaces":
         X = np.asarray(X, dtype=np.float64)
         y = np.asarray(y)
         classes = np.unique(y)
@@ -50,7 +52,7 @@ class Fisherfaces:
 
         max_pca = min(n_samples - c, Eigenfaces(None).fit(X).max_components)
         n_pca = max_pca if self.n_pca is None else min(self.n_pca, max_pca)
-        self.pca = Eigenfaces(n_components=n_pca).fit(X)
+        self.pca = Eigenfaces(n_components=n_pca).fit(X, image_shape=image_shape)
         Z = self.pca.transform(X, k=n_pca)  # (N, n_pca), already ~zero-mean
 
         # Within- and between-class scatter in PCA space.
@@ -101,7 +103,7 @@ class Fisherfaces:
         comps = self.components_[:n]
         # Normalise per-row purely for display contrast.
         comps = comps / np.linalg.norm(comps, axis=1, keepdims=True)
-        return comps.reshape(-1, 64, 64)
+        return comps.reshape(-1, *self.pca._shape())
 
     def _check_fitted(self) -> None:
         if self.components_ is None:

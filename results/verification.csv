@@ -1,0 +1,9 @@
+dataset,method,eer,roc_auc,tar_at_far_0.01
+Olivetti,raw pixels (−L2),0.1977,0.8926,0.4722
+Olivetti,eigenfaces(150) (−L2),0.1977,0.8929,0.5033
+Olivetti,eigenfaces(150) whitened cosine,0.1223,0.9544,0.6911
+Olivetti,fisherfaces(19) cosine,0.0956,0.9700,0.7433
+LFW,raw pixels (−L2),0.4277,0.6083,0.0353
+LFW,eigenfaces(150) (−L2),0.4287,0.6111,0.0367
+LFW,eigenfaces(150) whitened cosine,0.3660,0.6912,0.1280
+LFW,fisherfaces(30) cosine,0.4347,0.5912,0.0280

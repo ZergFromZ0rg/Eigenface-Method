@@ -31,16 +31,21 @@ N_IMAGES_PER_PERSON = 10
 class FaceDataset:
     """A container for a face partition."""
 
-    X: np.ndarray  # (n_samples, 4096) float64, values in [0, 1]
-    y: np.ndarray  # (n_samples,) int, person id in [0, 39]
+    X: np.ndarray  # (n_samples, n_pixels) float64, values in [0, 1]
+    y: np.ndarray  # (n_samples,) int, person id
+    image_shape: tuple[int, int] = IMAGE_SHAPE
 
     def __len__(self) -> int:
         return self.X.shape[0]
 
     @property
     def images(self) -> np.ndarray:
-        """Return X reshaped to (n_samples, 64, 64) for plotting."""
-        return self.X.reshape(-1, *IMAGE_SHAPE)
+        """Return X reshaped to (n_samples, H, W) for plotting."""
+        return self.X.reshape(-1, *self.image_shape)
+
+    @property
+    def n_classes(self) -> int:
+        return int(np.unique(self.y).size)
 
 
 @dataclass
@@ -91,7 +96,82 @@ def load_olivetti(
     y = np.asarray(bunch.target, dtype=np.int64)
     assert X.shape == (400, N_PIXELS), X.shape
     assert y.shape == (400,)
-    return FaceDataset(X=X, y=y)
+    return FaceDataset(X=X, y=y, image_shape=IMAGE_SHAPE)
+
+
+def load_lfw(
+    *,
+    min_faces_per_person: int = 20,
+    resize: float = 0.5,
+    data_home: str | os.PathLike | None = None,
+    download_if_missing: bool = False,
+) -> FaceDataset:
+    """Load Labeled Faces in the Wild (funneled) as a :class:`FaceDataset`.
+
+    Unlike Olivetti, LFW is *in the wild*: varied pose, expression, lighting and
+    background, and a very skewed class distribution. It is **not vendored**
+    (~200 MB); run ``python scripts/fetch_lfw.py`` once, or pass
+    ``download_if_missing=True`` (needs network).
+
+    ``min_faces_per_person=20, resize=0.5`` -> ~3000 images, 62 identities,
+    62x47 pixels.
+    """
+    from sklearn.datasets import fetch_lfw_people
+
+    bunch = fetch_lfw_people(
+        data_home=None if data_home is None else str(data_home),
+        min_faces_per_person=min_faces_per_person,
+        resize=resize,
+        color=False,
+        download_if_missing=download_if_missing,
+    )
+    h, w = bunch.images.shape[1:3]
+    X = np.asarray(bunch.data, dtype=np.float64)
+    X = X / X.max()  # PIL gives 0..255; scale to [0, 1] like Olivetti
+    y = np.asarray(bunch.target, dtype=np.int64)
+    return FaceDataset(X=X, y=y, image_shape=(int(h), int(w)))
+
+
+def subject_disjoint_split(
+    dataset: FaceDataset, *, frac_fit: float = 0.5, seed: int = 0
+) -> tuple[FaceDataset, FaceDataset]:
+    """Split by *identity* so the two parts share no people.
+
+    Used for verification: the model (PCA / LDA) is learned on ``fit`` and
+    evaluated on genuine/impostor pairs drawn from ``eval`` identities it has
+    never seen -- the standard open-set verification protocol.
+    """
+    rng = np.random.default_rng(seed)
+    people = np.unique(dataset.y)
+    perm = rng.permutation(people)
+    n_fit = max(1, int(round(frac_fit * people.size)))
+    fit_ids = set(perm[:n_fit].tolist())
+
+    fit_mask = np.array([yy in fit_ids for yy in dataset.y])
+    def take(mask):
+        return FaceDataset(dataset.X[mask].copy(), dataset.y[mask].copy(),
+                           image_shape=dataset.image_shape)
+    return take(fit_mask), take(~fit_mask)
+
+
+def stratified_fraction_split(
+    dataset: FaceDataset, *, train_frac: float = 0.6, seed: int = 0
+) -> tuple[FaceDataset, FaceDataset]:
+    """Per-class fractional train/test split for datasets with uneven class
+    counts (e.g. LFW). Every class with >= 2 images appears in both parts."""
+    rng = np.random.default_rng(seed)
+    tr, te = [], []
+    for cls in np.unique(dataset.y):
+        idx = rng.permutation(np.where(dataset.y == cls)[0])
+        n_tr = max(1, int(round(train_frac * idx.size)))
+        n_tr = min(n_tr, idx.size - 1) if idx.size > 1 else idx.size
+        tr.extend(idx[:n_tr].tolist())
+        te.extend(idx[n_tr:].tolist())
+    def take(indices):
+        indices = np.array(sorted(indices), dtype=np.int64)
+        return FaceDataset(dataset.X[indices].copy(), dataset.y[indices].copy(),
+                           image_shape=dataset.image_shape)
+    return take(tr), take(te)
 
 
 def stratified_split(
@@ -134,7 +214,8 @@ def stratified_split(
 
     def take(indices: list[int]) -> FaceDataset:
         indices = np.array(sorted(indices), dtype=np.int64)
-        return FaceDataset(X=dataset.X[indices].copy(), y=dataset.y[indices].copy())
+        return FaceDataset(dataset.X[indices].copy(), dataset.y[indices].copy(),
+                           image_shape=dataset.image_shape)
 
     split = Split(train=take(idx_train), val=take(idx_val), test=take(idx_test))
 
@@ -182,8 +263,10 @@ def repeated_stratified_folds(
                 [i for i in range(len(dataset)) if i not in test_set], dtype=np.int64
             )
             yield (
-                FaceDataset(dataset.X[train_idx].copy(), dataset.y[train_idx].copy()),
-                FaceDataset(dataset.X[test_idx].copy(), dataset.y[test_idx].copy()),
+                FaceDataset(dataset.X[train_idx].copy(), dataset.y[train_idx].copy(),
+                            image_shape=dataset.image_shape),
+                FaceDataset(dataset.X[test_idx].copy(), dataset.y[test_idx].copy(),
+                            image_shape=dataset.image_shape),
             )
 
 
@@ -228,7 +311,8 @@ def open_set_split(
 
     def take(indices):
         indices = np.array(sorted(indices), dtype=np.int64)
-        return FaceDataset(dataset.X[indices].copy(), dataset.y[indices].copy())
+        return FaceDataset(dataset.X[indices].copy(), dataset.y[indices].copy(),
+                           image_shape=dataset.image_shape)
 
     return OpenSetSplit(
         gallery=take(g_idx),

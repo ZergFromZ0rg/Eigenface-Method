@@ -30,3 +30,16 @@ DROP_RANGE = list(range(0, 13))
 N_GALLERY_IDS = 30
 N_GALLERY_TRAIN = 7
 OPEN_SET_K = 100
+
+# Verification (1:1): subject-disjoint model-fit / pair-evaluation split.
+VERIFY_FRAC_FIT = 0.5
+VERIFY_N_PAIRS = 6000
+VERIFY_K = 150
+
+# LFW: skewed, in-the-wild faces (needs `python scripts/fetch_lfw.py` once).
+LFW_MIN_FACES = 20
+LFW_RESIZE = 0.5
+LFW_TRAIN_FRAC = 0.6
+
+# Alignment ablation: perturb probe images only (gallery stays clean).
+ALIGN_K = 100
